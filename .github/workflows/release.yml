@@ -1,4 +1,4 @@
-name: Release Network Firewall (~10MB Native Tauri 2 — Windows & Universal macOS)
+name: Release Network Firewall (~2.3MB Native Tauri 2 — Windows & Universal macOS)
 
 on:
   push:
@@ -7,43 +7,26 @@ on:
   workflow_dispatch:
 
 jobs:
-  test:
-    name: Automated Tests (Frontend, Rust & License Server)
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
+  test-windows:
+    name: Automated Tests (Windows)
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - uses: dtolnay/rust-toolchain@stable
-      - name: Install Frontend Dependencies
-        run: npm ci
-      - name: Run TypeScript Check & Vitest UI Tests
-        run: npm run lint && npm test
-      - name: Run Rust Backend Tests (EICAR, Quarantine, Cleanup Safety, Licensing, ARP)
-        working-directory: src-tauri
+      - run: npm ci
+      - run: npm run lint && npm test
+      - working-directory: src-tauri
         run: cargo test --verbose
 
-  build-native-installers:
-    name: Build Signed Native Installers (${{ matrix.platform }})
-    needs: test
+  build-windows:
+    name: Build Native Windows Installer (~2.3MB EXE & MSI)
+    needs: test-windows
     permissions:
       contents: write
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: windows-x64
-            runner: windows-latest
-            args: '--bundles nsis,msi'
-          - platform: macos-universal
-            runner: macos-latest
-            args: '--target universal-apple-darwin --bundles dmg,app'
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,29 +34,50 @@ jobs:
           node-version: 20
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.platform == 'macos-universal' && 'aarch64-apple-darwin,x86_64-apple-darwin' || 'x86_64-pc-windows-msvc' }}
-      - name: Install Dependencies
-        run: npm ci
-
-      - name: Import Windows Authenticode EV Certificate (Optional Secret)
-        if: matrix.platform == 'windows-x64' && env.WINDOWS_CERTIFICATE_BASE64 != ''
-        shell: pwsh
-        env:
-          WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
-          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
-        run: |
-          $certPath = "$env:RUNNER_TEMP\codesign.pfx"
-          [IO.File]::WriteAllBytes($certPath, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE_BASE64))
-          $pwd = ConvertTo-SecureString -String $env:WINDOWS_CERTIFICATE_PASSWORD -Force -AsPlainText
-          $cert = Import-PfxCertificate -FilePath $certPath -CertStoreLocation Cert:\CurrentUser\My -Password $pwd
-          Write-Host "Imported Windows Authenticode Cert Thumbprint: $($cert.Thumbprint)"
-
-      - name: Build Tauri 2 Native App & Signed Installers (~10MB Windows EXE/MSI & Universal macOS DMG)
+          targets: x86_64-pc-windows-msvc
+      - run: npm ci
+      - name: Build Tauri 2 Windows Installer (NSIS EXE + MSI)
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: v__VERSION__
+          releaseName: 'Network Firewall v__VERSION__'
+          releaseBody: 'Native ~2.3 MB Windows (EXE/MSI) release with async non-blocking Rust core.'
+          releaseDraft: true
+          prerelease: false
+          args: '--bundles nsis,msi'
+      - name: Upload Windows Installer Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: network-firewall-windows-x64
+          path: |
+            src-tauri/target/**/bundle/nsis/*.exe
+            src-tauri/target/**/bundle/msi/*.msi
+
+  build-macos:
+    name: Build Universal macOS Installer (Apple Silicon + Intel DMG)
+    permissions:
+      contents: write
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - run: npm ci
+      - run: npm run lint && npm test
+      - working-directory: src-tauri
+        run: cargo test --verbose
+      - name: Build Tauri 2 Universal macOS DMG & APP
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
@@ -83,18 +87,13 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: 'Network Firewall v__VERSION__'
-          releaseBody: 'Signed native ~10 MB Windows (EXE/MSI) and Universal macOS (DMG/APP) release with automatic update manifest.'
           releaseDraft: true
           prerelease: false
-          includeUpdaterJson: true
-          args: ${{ matrix.args }}
-
-      - name: Upload Build Artifacts
+          args: '--target universal-apple-darwin --bundles dmg,app'
+      - name: Upload macOS Installer Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: network-firewall-${{ matrix.platform }}
+          name: network-firewall-macos-universal
           path: |
-            src-tauri/target/**/bundle/nsis/*.exe
-            src-tauri/target/**/bundle/msi/*.msi
             src-tauri/target/**/bundle/dmg/*.dmg
             src-tauri/target/**/bundle/macos/*.app
