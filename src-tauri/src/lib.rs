@@ -613,16 +613,21 @@ async fn verify_device_protection(
 }
 
 #[tauri::command]
-async fn get_top_memory_apps(
-    state: State<'_, Arc<AppState>>,
-) -> Result<Vec<serde_json::Value>, String> {
-    let st = state.inner().clone();
+async fn get_top_memory_apps() -> Result<Vec<serde_json::Value>, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let perf = performance::collect_performance_overview(&st.db);
-        perf.top_processes
+        use sysinfo::{ProcessesToUpdate, System};
+        let mut sys = System::new();
+        sys.refresh_processes(ProcessesToUpdate::All, true);
+        let mut procs: Vec<(u32, String, u64)> = sys
+            .processes()
+            .iter()
+            .map(|(pid, p)| (pid.as_u32(), p.name().to_string_lossy().to_string(), p.memory()))
+            .collect();
+        procs.sort_by(|a, b| b.2.cmp(&a.2));
+        procs
             .into_iter()
             .take(3)
-            .map(|p| serde_json::json!({ "pid": p.pid, "name": p.name, "memoryBytes": p.memory_bytes }))
+            .map(|(pid, name, mem)| serde_json::json!({ "pid": pid, "name": name, "memoryBytes": mem }))
             .collect()
     })
     .await

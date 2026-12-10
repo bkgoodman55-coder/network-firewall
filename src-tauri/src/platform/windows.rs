@@ -204,7 +204,10 @@ pub fn get_firewall_overview() -> FirewallOverview {
         if let Ok(arr) = serde_json::from_str::<Vec<serde_json::Value>>(&out) {
             for item in arr {
                 let name = item.get("Name").and_then(|v| v.as_str()).unwrap_or("Profile").to_string();
-                let enabled = item.get("Enabled").and_then(|v| v.as_bool()).unwrap_or(false);
+                let enabled = item
+                    .get("Enabled")
+                    .map(|v| v.as_bool().unwrap_or(false) || v.as_i64() == Some(1))
+                    .unwrap_or(false);
                 let inbound = match item.get("DefaultInboundAction").and_then(|v| v.as_i64()) {
                     Some(4) => "Block",
                     Some(2) => "Allow",
@@ -220,6 +223,24 @@ pub fn get_firewall_overview() -> FirewallOverview {
                     enabled,
                     inbound_action: inbound.into(),
                     outbound_action: outbound.into(),
+                });
+            }
+        }
+    }
+
+    if profiles.is_empty() {
+        for (name, key) in [
+            ("Domain", r"HKLM\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\DomainProfile"),
+            ("Private", r"HKLM\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\StandardProfile"),
+            ("Public", r"HKLM\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\PublicProfile"),
+        ] {
+            if let Ok(out) = run_hidden("reg", &["query", key, "/v", "EnableFirewall"]) {
+                let enabled = out.contains("0x1");
+                profiles.push(FirewallProfileStatus {
+                    name: name.into(),
+                    enabled,
+                    inbound_action: if enabled { "Block".into() } else { "Allow".into() },
+                    outbound_action: "Allow".into(),
                 });
             }
         }

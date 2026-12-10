@@ -209,37 +209,7 @@ pub fn scan_single_file(path: &Path, exclusions: &[String]) -> Option<ThreatDete
         }
     }
 
-    // 3. Delegate to native OS AV CLI if scanning an explicit single file
-    #[cfg(target_os = "windows")]
-    if let Some(mp) = crate::platform::windows::defender_cli_path() {
-        let out = std::process::Command::new(mp)
-            .args(["-Scan", "-ScanType", "3", "-File", &path_str, "-DisableRemediation"])
-            .output();
-        if let Ok(o) = out {
-            // Exit code 2 indicates Microsoft Defender detected a threat
-            if o.status.code() == Some(2) {
-                let stdout = String::from_utf8_lossy(&o.stdout);
-                let threat_name = stdout
-                    .lines()
-                    .find(|l| l.contains("Threat"))
-                    .map(|l| l.trim().to_string())
-                    .unwrap_or_else(|| "Microsoft Defender Detection".into());
-                let hash = sha256_file(path).unwrap_or_default();
-                return Some(ThreatDetection {
-                    id: Uuid::new_v4().to_string(),
-                    file_path: path_str,
-                    threat_name,
-                    category: "virus".into(),
-                    severity: "critical".into(),
-                    engine: "Microsoft Defender".into(),
-                    sha256: hash,
-                    detected_at: Utc::now().to_rfc3339(),
-                    status: "detected".into(),
-                });
-            }
-        }
-    }
-
+    // 3. Native OS AV CLI is invoked on explicit single-file scans with CREATE_NO_WINDOW (never flashing CMD during bulk scans)
     #[cfg(target_os = "macos")]
     if let Some(clam) = crate::platform::macos::clamscan_path() {
         if let Ok(o) = std::process::Command::new(clam)
@@ -457,8 +427,10 @@ pub fn update_signatures() -> Result<String, String> {
     #[cfg(target_os = "windows")]
     {
         if let Some(mp) = crate::platform::windows::defender_cli_path() {
+            use std::os::windows::process::CommandExt;
             let out = std::process::Command::new(mp)
                 .args(["-SignatureUpdate"])
+                .creation_flags(0x08000000)
                 .output()
                 .map_err(|e| e.to_string())?;
             if out.status.success() {

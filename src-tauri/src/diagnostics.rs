@@ -87,9 +87,6 @@ pub fn collect_system_overview_fast(
     if !realtime_enabled {
         score -= 15;
     }
-    if last_scan.is_none() {
-        score -= 5;
-    }
     if pending_updates > 0 {
         score -= 10;
     }
