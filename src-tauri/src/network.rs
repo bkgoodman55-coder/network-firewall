@@ -128,7 +128,13 @@ pub fn verify_host_connectivity(ip: &str) -> bool {
     }
     // Fallback: single ICMP ping
     #[cfg(target_os = "windows")]
-    let ping = Command::new("ping").args(["-n", "1", "-w", "250", ip]).output();
+    let ping = {
+        use std::os::windows::process::CommandExt;
+        Command::new("ping")
+            .args(["-n", "1", "-w", "250", ip])
+            .creation_flags(0x08000000)
+            .output()
+    };
     #[cfg(not(target_os = "windows"))]
     let ping = Command::new("ping").args(["-c", "1", "-W", "1", ip]).output();
     ping.map(|o| o.status.success()).unwrap_or(false)
@@ -149,8 +155,14 @@ pub fn discover_and_sync_devices(
         }
     }
 
-    let arp_out = Command::new("arp")
-        .arg("-a")
+    let mut arp_cmd = Command::new("arp");
+    arp_cmd.arg("-a");
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        arp_cmd.creation_flags(0x08000000);
+    }
+    let arp_out = arp_cmd
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
         .unwrap_or_default();
