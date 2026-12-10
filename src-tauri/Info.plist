@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Network Firewall discovers devices connected to your local Wi-Fi network to display network topology and verify device connectivity.</string>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_http._tcp</string>
+        <string>_airplay._tcp</string>
+        <string>_printer._tcp</string>
+        <string>_ipp._tcp</string>
+        <string>_smb._tcp</string>
+        <string>_googlecast._tcp</string>
+        <string>_hap._tcp</string>
+    </array>
+</dict>
+</plist>

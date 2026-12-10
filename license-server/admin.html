@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Network Firewall — Cloud License & Multi-PC Seat Admin</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+    body { margin: 0; background: #090a0f; color: #e2e8f0; padding: 28px; }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    .card { background: #131620; border: 1px solid rgba(255,255,255,0.09); border-radius: 16px; padding: 22px; margin-bottom: 20px; }
+    h1 { margin: 0 0 6px; font-size: 22px; color: #fff; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 14px; }
+    input, select { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid #2b3248; background: #1a1e2c; color: #fff; }
+    button { padding: 10px 16px; border: none; border-radius: 10px; background: #2563eb; color: #fff; font-weight: 700; cursor: pointer; }
+    button.danger { background: rgba(239,68,68,0.18); color: #f87171; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .mono { font-family: Consolas, monospace; color: #34d399; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Network Firewall — Online License & Seat Control</h1>
+      <div style="display:flex;gap:10px;align-items:center;margin-top:10px;">
+        <input id="token" type="password" value="change-me-admin-token-2026" placeholder="Admin Token" style="max-width:300px;" />
+        <button onclick="loadLicenses()">Load Licenses</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0;font-size:16px;">Issue New Multi-PC License Key</h2>
+      <div class="grid">
+        <input id="cust" placeholder="Customer Name" />
+        <select id="plan">
+          <option value="TR">14-Day Trial</option>
+          <option value="1Y">1-Year Plan</option>
+          <option value="2Y">2-Year Plan</option>
+          <option value="3Y" selected>3-Year Plan</option>
+          <option value="5Y">5-Year Plan</option>
+          <option value="LT">Lifetime License</option>
+        </select>
+        <select id="seats">
+          <option value="1">1 PC Seat</option>
+          <option value="3" selected>3 PC Seats</option>
+          <option value="5">5 PC Seats</option>
+          <option value="999">Unlimited Seats</option>
+        </select>
+        <button onclick="issueKey()">Issue Signed Key</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0;font-size:16px;">Issued Licenses & Active Seats</h2>
+      <table>
+        <thead>
+          <tr><th>License Key</th><th>Customer</th><th>Plan</th><th>Seats</th><th>Status</th><th>Action</th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    async function loadLicenses() {
+      const token = document.getElementById('token').value;
+      const r = await fetch('/api/admin/licenses', { headers: { 'X-Admin-Token': token } });
+      const data = await r.json();
+      const tbody = document.getElementById('rows');
+      tbody.innerHTML = (data.licenses || []).map(l => `
+        <tr>
+          <td class="mono">${l.licenseKey}</td>
+          <td>${l.customerName}</td>
+          <td>${l.planLabel}</td>
+          <td>${l.machines.length} / ${l.maxSeats}</td>
+          <td>${l.revoked ? '<span style="color:#f87171;font-weight:700;">REVOKED</span>' : '<span style="color:#34d399;font-weight:700;">ACTIVE</span>'}</td>
+          <td><button class="danger" onclick="toggleRevoke('${l.licenseKey}', ${!l.revoked})">${l.revoked ? 'Restore' : 'Revoke'}</button></td>
+        </tr>
+      `).join('');
+    }
+    async function issueKey() {
+      const token = document.getElementById('token').value;
+      await fetch('/api/admin/issue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Token': token },
+        body: JSON.stringify({
+          customerName: document.getElementById('cust').value || 'Customer',
+          planCode: document.getElementById('plan').value,
+          maxSeats: Number(document.getElementById('seats').value),
+        }),
+      });
+      loadLicenses();
+    }
+    async function toggleRevoke(licenseKey, revoked) {
+      const token = document.getElementById('token').value;
+      await fetch('/api/admin/revoke', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Token': token },
+        body: JSON.stringify({ licenseKey, revoked }),
+      });
+      loadLicenses();
+    }
+    loadLicenses();
+  </script>
+</body>
+</html>
