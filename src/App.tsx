@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Bell, Moon, Radar, Sun, X } from 'lucide-react';
+import { Bell, Minus, Moon, Radar, Search, Square, Sun, X } from 'lucide-react';
 import type {
   AppSettings,
   BrandingConfig,
@@ -9,6 +9,7 @@ import type {
 } from '@/types';
 import { api, isTauriRuntime } from '@/lib/ipc';
 import { Sidebar } from '@/components/Sidebar';
+import { CommandPalette } from '@/components/CommandPalette';
 import { DashboardView } from '@/views/DashboardView';
 import { SmartScanView } from '@/views/SmartScanView';
 import { AntivirusView } from '@/views/AntivirusView';
@@ -21,7 +22,6 @@ import { PasswordVaultView } from '@/views/PasswordVaultView';
 import { ReportsView } from '@/views/ReportsView';
 import { LicenseView } from '@/views/LicenseView';
 import { SettingsView } from '@/views/SettingsView';
-import { HelpSupportView } from '@/views/HelpSupportView';
 
 export function App() {
   const [section, setSection] = useState<NavSection>('dashboard');
@@ -30,6 +30,7 @@ export function App() {
   const [branding, setBranding] = useState<BrandingConfig | null>(null);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
   const [quarantineCount, setQuarantineCount] = useState(0);
   const [loadingOverview, setLoadingOverview] = useState(false);
   const [autoSmartScan, setAutoSmartScan] = useState(false);
@@ -80,9 +81,17 @@ export function App() {
     const unsubNav = window.networkFirewallDesktop?.onNavigate?.((target) => {
       setSection(target);
     });
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
     return () => {
       unsubTel?.();
       unsubNav?.();
+      window.removeEventListener('keydown', onKey);
     };
   }, []);
 
@@ -161,18 +170,21 @@ export function App() {
       />
 
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        {/* Top Command Bar */}
-        <header className="h-15 shrink-0 border-b nf-header backdrop-blur-md px-6 py-3 flex items-center justify-between gap-4 no-print transition-colors duration-200">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/12 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-bold tracking-wide">
+        {/* Seamless Integrated Frameless Desktop Command Bar */}
+        <header
+          onDoubleClick={() => window.networkFirewallDesktop?.windowControl?.('maximize')}
+          className="h-14 shrink-0 border-b nf-header backdrop-blur-md pl-5 pr-3 py-2 flex items-center justify-between gap-3 no-print transition-colors duration-200 app-drag select-none"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/12 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold tracking-wide nf-shield-aura shrink-0">
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
               </span>
               {overview?.securityStatus === 'protected' ? 'SHIELD ACTIVE' : 'REVIEW NEEDED'}
             </span>
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 hidden sm:inline">
-              {overview?.hostname ? `${overview.hostname} • ${overview.osVersion}` : 'Network Firewall Endpoint Suite'}
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 hidden lg:inline truncate">
+              {overview?.hostname ? `${overview.hostname} • ${overview.osVersion}` : 'Network Firewall Enterprise'}
             </span>
             {!isTauriRuntime() && (
               <span className="px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-500 text-[11px] font-bold">
@@ -181,7 +193,20 @@ export function App() {
             )}
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 app-no-drag shrink-0">
+            {/* Global Ctrl+K Quick Command Pill */}
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100/70 dark:bg-white/[0.04] hover:bg-slate-200/70 dark:hover:bg-white/[0.08] text-xs text-slate-500 dark:text-slate-400 transition"
+              title="Open Quick Command Palette (Ctrl+K)"
+            >
+              <Search className="h-3.5 w-3.5 text-emerald-500" />
+              <span>Quick Actions…</span>
+              <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-white/10 border border-slate-200 dark:border-white/10 text-[10px] font-mono text-slate-500 dark:text-slate-300">
+                Ctrl+K
+              </kbd>
+            </button>
             {/* 4-Theme Studio Quick Switcher */}
             <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100/70 dark:bg-white/[0.03]">
               {(
@@ -287,6 +312,35 @@ export function App() {
                 </div>
               )}
             </div>
+            {/* Integrated Desktop Window Controls (Minimize / Maximize / Close) */}
+            {window.networkFirewallDesktop?.windowControl && (
+              <div className="flex items-center gap-0.5 ml-1.5 pl-2 border-l border-slate-200 dark:border-white/10">
+                <button
+                  type="button"
+                  onClick={() => window.networkFirewallDesktop?.windowControl?.('minimize')}
+                  className="h-8 w-8 rounded-lg inline-flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition"
+                  title="Minimize"
+                >
+                  <Minus className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.networkFirewallDesktop?.windowControl?.('maximize')}
+                  className="h-8 w-8 rounded-lg inline-flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition"
+                  title="Maximize / Restore"
+                >
+                  <Square className="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.networkFirewallDesktop?.windowControl?.('close')}
+                  className="h-8 w-8 rounded-lg inline-flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-rose-500 hover:text-white transition"
+                  title="Minimize to System Tray"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
           </div>
         </header>
 
@@ -309,43 +363,55 @@ export function App() {
 
         {/* Main Workspace */}
         <main className="flex-1 overflow-y-auto p-6">
-          {section === 'dashboard' && (
-            <DashboardView
-              overview={overview}
-              loading={loadingOverview}
-              cpuHistory={cpuHistory}
-              ramHistory={ramHistory}
-              onRefresh={refreshCore}
-              onNavigate={setSection}
-              onQuickAction={handleQuickAction}
-            />
-          )}
-          {section === 'smart-scan' && (
-            <SmartScanView
-              autoStart={autoSmartScan}
-              onAutoStartConsumed={() => setAutoSmartScan(false)}
-            />
-          )}
-          {section === 'antivirus' && (
-            <AntivirusView
-              initialScanType={pendingAvScan}
-              onScanConsumed={() => setPendingAvScan(null)}
-            />
-          )}
-          {section === 'cleanup' && <CleanupView />}
-          {section === 'performance' && <PerformanceView />}
-          {section === 'firewall' && <FirewallView />}
-          {section === 'devices' && <NetworkDevicesView />}
-          {section === 'vault' && <PasswordVaultView />}
-          {section === 'quarantine' && <QuarantineView onCountChange={setQuarantineCount} />}
-          {section === 'reports' && <ReportsView />}
-          {section === 'license' && <LicenseView onLicenseUpdated={refreshCore} />}
-          {section === 'settings' && settings && (
-            <SettingsView settings={settings} onSave={handleSaveSettings} />
-          )}
-          {section === 'support' && <HelpSupportView onBrandingSaved={setBranding} />}
+          <div key={section} className="nf-page-enter">
+            {section === 'dashboard' && (
+              <DashboardView
+                overview={overview}
+                loading={loadingOverview}
+                cpuHistory={cpuHistory}
+                ramHistory={ramHistory}
+                onRefresh={refreshCore}
+                onNavigate={setSection}
+                onQuickAction={handleQuickAction}
+              />
+            )}
+            {section === 'smart-scan' && (
+              <SmartScanView
+                autoStart={autoSmartScan}
+                onAutoStartConsumed={() => setAutoSmartScan(false)}
+              />
+            )}
+            {section === 'antivirus' && (
+              <AntivirusView
+                initialScanType={pendingAvScan}
+                onScanConsumed={() => setPendingAvScan(null)}
+              />
+            )}
+            {section === 'cleanup' && <CleanupView />}
+            {section === 'performance' && <PerformanceView />}
+            {section === 'firewall' && <FirewallView />}
+            {section === 'devices' && <NetworkDevicesView />}
+            {section === 'vault' && <PasswordVaultView />}
+            {section === 'quarantine' && <QuarantineView onCountChange={setQuarantineCount} />}
+            {section === 'reports' && <ReportsView />}
+            {section === 'license' && <LicenseView onLicenseUpdated={refreshCore} />}
+            {section === 'settings' && settings && (
+              <SettingsView settings={settings} onSave={handleSaveSettings} />
+            )}
+          </div>
         </main>
       </div>
+
+      <CommandPalette
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        onSelect={(targetSection, action) => {
+          if (action === 'smart-scan') handleQuickAction('smart');
+          else if (action === 'quick-scan') handleQuickAction('quick');
+          else if (action === 'full-scan') handleQuickAction('full');
+          else setSection(targetSection);
+        }}
+      />
     </div>
   );
 }

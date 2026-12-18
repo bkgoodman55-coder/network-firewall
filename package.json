@@ -2,6 +2,10 @@
   "name": "network-firewall",
   "version": "1.0.0",
   "description": "Network Firewall — Complete System Security & Performance Optimization",
+  "author": {
+    "name": "Network Firewall Security",
+    "email": "support@networkfirewall.example"
+  },
   "private": true,
   "type": "module",
   "main": "electron/main.cjs",
@@ -15,11 +19,13 @@
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
     "dist:win": "npm run build && electron-builder --win nsis",
+    "dist:mac": "npm run build && electron-builder --mac dmg zip",
     "lint": "tsc --noEmit"
   },
   "build": {
     "appId": "com.networkfirewall.desktop",
     "productName": "Network Firewall",
+    "copyright": "Copyright © 2026 Network Firewall Security",
     "compression": "maximum",
     "electronLanguages": ["en-US"],
     "directories": {
@@ -29,6 +35,7 @@
       "dist/**/*",
       "electron/**/*",
       "src-tauri/icons/icon.ico",
+      "src-tauri/icons/icon.png",
       "branding.json"
     ],
     "win": {
@@ -50,7 +57,68 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Network Firewall",
-      "uninstallDisplayName": "Network Firewall"
+      "uninstallDisplayName": "Network Firewall",
+      "include": "build/installer.nsh"
+    },
+    "mac": {
+      "category": "public.app-category.utilities",
+      "icon": "build/icon.icns",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "NetworkFirewall-${arch}.${ext}",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "Network Firewall discovers devices connected to your local Wi-Fi network (computers, phones, printers, TVs, and routers) to show their connection status.",
+        "NSBonjourServices": [
+          "_services._dns-sd._udp",
+          "_http._tcp",
+          "_airplay._tcp",
+          "_raop._tcp",
+          "_ipp._tcp",
+          "_printer._tcp",
+          "_googlecast._tcp",
+          "_smb._tcp",
+          "_afpovertcp._tcp",
+          "_ssh._tcp",
+          "_companion-link._tcp"
+        ]
+      }
+    },
+    "dmg": {
+      "title": "Network Firewall",
+      "window": {
+        "width": 540,
+        "height": 380
+      },
+      "contents": [
+        {
+          "x": 140,
+          "y": 190
+        },
+        {
+          "x": 400,
+          "y": 190,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
     }
   },
   "dependencies": {

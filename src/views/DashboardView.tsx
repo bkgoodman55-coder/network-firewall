@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
   Activity,
+  ArrowDown,
+  ArrowUp,
   Award,
   CheckCircle2,
   Cpu,
@@ -20,7 +22,7 @@ import {
 } from 'lucide-react';
 import type { NavSection, SystemOverview } from '@/types';
 import { api } from '@/lib/ipc';
-import { formatBytes, formatDate, formatUptime } from '@/lib/format';
+import { formatBytes, formatDate, formatSpeed, formatUptime } from '@/lib/format';
 import { CircularGauge } from '@/components/CircularGauge';
 import { Sparkline } from '@/components/Sparkline';
 
@@ -47,11 +49,35 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     { mountPoint: string; label: string; totalBytes: number; freeBytes: number }[]
   >([]);
   const [topMemApps, setTopMemApps] = useState<{ pid: number; name: string; memoryBytes: number }[]>([]);
+  const [netBw, setNetBw] = useState({
+    downloadBytesPerSec: 0,
+    uploadBytesPerSec: 0,
+    sessionDownloadBytes: 0,
+    sessionUploadBytes: 0,
+  });
+  const [dlHistory, setDlHistory] = useState<number[]>([]);
+  const [ulHistory, setUlHistory] = useState<number[]>([]);
 
   useEffect(() => {
     api.getRemovableDrives().then(setUsbDrives).catch(() => {});
     api.getTopMemoryApps().then(setTopMemApps).catch(() => {});
   }, [overview?.ramUsagePercent]);
+
+  useEffect(() => {
+    const poll = () => {
+      api
+        .getNetworkBandwidth()
+        .then((bw) => {
+          setNetBw(bw);
+          setDlHistory((p) => [...p.slice(-19), bw.downloadBytesPerSec]);
+          setUlHistory((p) => [...p.slice(-19), bw.uploadBytesPerSec]);
+        })
+        .catch(() => {});
+    };
+    poll();
+    const t = setInterval(poll, 2500);
+    return () => clearInterval(t);
+  }, []);
 
   if (!overview) {
     return (
@@ -365,6 +391,58 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="mt-2 flex justify-between text-xs text-slate-500 dark:text-slate-400">
               <span>{overview.disks.length} local drive(s)</span>
               <span>Total: {overview.storageTotalBytes > 0 ? formatBytes(overview.storageTotalBytes) : '—'}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Live Internet Speed & Bandwidth Monitor */}
+      <div className="glass-panel rounded-2xl p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <Activity className="h-4 w-4 text-emerald-500" />
+            <span>Live Network Speed & Bandwidth Monitor</span>
+          </div>
+          <div className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+            Session Total: ↓ {formatBytes(netBw.sessionDownloadBytes)} • ↑ {formatBytes(netBw.sessionUploadBytes)}
+          </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="rounded-xl p-3.5 bg-slate-50 dark:bg-navy-800/60 border border-slate-200/80 dark:border-navy-700/80">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                <ArrowDown className="h-3.5 w-3.5" /> Download Speed
+              </span>
+              <span className="text-lg font-extrabold font-mono text-slate-900 dark:text-white">
+                {formatSpeed(netBw.downloadBytesPerSec)}
+              </span>
+            </div>
+            <div className="mt-2">
+              <Sparkline
+                data={dlHistory.length ? dlHistory : [0, 0]}
+                color="#10B981"
+                height={36}
+                autoScale
+              />
+            </div>
+          </div>
+
+          <div className="rounded-xl p-3.5 bg-slate-50 dark:bg-navy-800/60 border border-slate-200/80 dark:border-navy-700/80">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-600 dark:text-sky-400">
+                <ArrowUp className="h-3.5 w-3.5" /> Upload Speed
+              </span>
+              <span className="text-lg font-extrabold font-mono text-slate-900 dark:text-white">
+                {formatSpeed(netBw.uploadBytesPerSec)}
+              </span>
+            </div>
+            <div className="mt-2">
+              <Sparkline
+                data={ulHistory.length ? ulHistory : [0, 0]}
+                color="#0EA5E9"
+                height={36}
+                autoScale
+              />
             </div>
           </div>
         </div>

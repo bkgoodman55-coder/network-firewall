@@ -15,11 +15,14 @@ import type {
   NetworkDevice,
   NetworkTopologySummary,
   NotificationItem,
+  OptimizationActionOptions,
+  OptimizationActionResult,
   PerformanceOverview,
   PerformanceSnapshot,
   PlatformCapabilities,
   QuarantineItem,
   ScanHistoryEntry,
+  ScheduledNotification,
   SecurityReport,
   SmartScanIssue,
   SmartScanResult,
@@ -32,7 +35,20 @@ declare global {
   interface Window {
     networkFirewallDesktop?: {
       invoke: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+      windowControl?: (action: 'minimize' | 'maximize' | 'close') => Promise<void>;
       onSmartScanProgress?: (cb: (payload: import('@/types').SmartScanProgress) => void) => () => void;
+      onAvScanProgress?: (
+        cb: (payload: {
+          scanType: string;
+          filesScanned: number;
+          threatsFound: number;
+          currentFile: string;
+          percent: number;
+          paused: boolean;
+          cancelled: boolean;
+          completed: boolean;
+        }) => void,
+      ) => () => void;
       onTelemetryUpdated?: (cb: () => void) => () => void;
       onNavigate?: (cb: (section: import('@/types').NavSection) => void) => () => void;
     };
@@ -425,6 +441,47 @@ export const api = {
   toggleStartupItem: (id: string, enabled: boolean) =>
     call<string>('toggle_startup_item', { id, enabled }, () => `Updated startup item ${id}`),
 
+  optimizeHighImpactStartups: () =>
+    call<{ disabledCount: number; disabledNames: string[]; message: string }>(
+      'optimize_high_impact_startups',
+      undefined,
+      () => ({ disabledCount: 0, disabledNames: [], message: 'No high-impact user startup apps to disable.' }),
+    ),
+
+  flushDnsCache: () =>
+    call<string>('flush_dns_cache', undefined, () => 'Windows DNS Resolver Cache flushed successfully (Demo).'),
+
+  setPowerPlan: (guid: string) =>
+    call<string>('set_power_plan', { guid }, () => `Switched Windows Power Plan (${guid}).`),
+
+  terminateProcess: (pid: number, name: string) =>
+    call<string>('terminate_process', { pid, name }, () => `Terminated process "${name}" (PID ${pid}).`),
+
+  runPerformanceOptimization: (options: OptimizationActionOptions) =>
+    call<OptimizationActionResult>('run_performance_optimization', { options }, () => {
+      const now = new Date().toISOString();
+      const snap: PerformanceSnapshot = {
+        id: `snap-${Date.now()}`,
+        capturedAt: now,
+        cpuPercent: 12.1,
+        ramUsedBytes: 6_050_000_000,
+        ramTotalBytes: 16_000_000_000,
+        diskAvailableBytes: 312_500_000_000,
+        processCount: 140,
+        startupEnabledCount: 3,
+      };
+      return {
+        executedAt: now,
+        actionsCompleted: ['Flushed DNS Resolver Cache', 'Cleaned User Temp Files'],
+        filesRemoved: 42,
+        bytesRecovered: 18_500_000,
+        dnsFlushed: Boolean(options.flushDns),
+        activePowerPlan: 'Balanced',
+        beforeSnapshot: snap,
+        afterSnapshot: snap,
+      };
+    }),
+
   getAntivirusStatus: () =>
     call<AntivirusStatus>('get_antivirus_status', undefined, () => ({
       engineName: 'Microsoft Defender + Network Firewall Heuristic Engine',
@@ -722,6 +779,18 @@ export const api = {
       undefined,
       () => [],
     ),
+  getNetworkBandwidth: () =>
+    call<{
+      downloadBytesPerSec: number;
+      uploadBytesPerSec: number;
+      sessionDownloadBytes: number;
+      sessionUploadBytes: number;
+    }>('get_network_bandwidth', undefined, () => ({
+      downloadBytesPerSec: 0,
+      uploadBytesPerSec: 0,
+      sessionDownloadBytes: 0,
+      sessionUploadBytes: 0,
+    })),
   blockAppFirewall: (processName: string, processPath: string, block: boolean) =>
     call<string>('block_app_firewall', { processName, processPath, block }, () =>
       block ? `Blocked ${processName}` : `Unblocked ${processName}`,
@@ -742,4 +811,99 @@ export const api = {
     })),
   applySecureDns: (provider: 'cloudflare' | 'quad9' | 'dhcp') =>
     call<string>('apply_secure_dns', { provider }, () => `Applied ${provider} DNS configuration.`),
+
+  listScheduledNotifications: () =>
+    call<ScheduledNotification[]>('list_scheduled_notifications', undefined, () => []),
+  saveScheduledNotification: (item: Partial<ScheduledNotification>) =>
+    call<ScheduledNotification>('save_scheduled_notification', { item }, () => ({
+      id: item.id || `sched-${Date.now()}`,
+      title: item.title || 'Monthly Reminder',
+      message: item.message || '',
+      repeat: item.repeat || 'monthly',
+      dayOfMonth: item.dayOfMonth || 1,
+      dayOfWeek: item.dayOfWeek ?? 1,
+      onceDate: item.onceDate || null,
+      time: item.time || '10:00',
+      repeatIntervalMins: item.repeatIntervalMins || 5,
+      enabled: item.enabled !== false,
+      endDate: item.endDate || null,
+      activeCycleKey: null,
+      completedCycleKey: null,
+      snoozeUntil: null,
+      lastNotifiedAt: null,
+      lastTriggeredAt: null,
+      createdAt: new Date().toISOString(),
+    })),
+  completeScheduledNotification: (id: string) =>
+    call<ScheduledNotification[]>('complete_scheduled_notification', { id }, () => []),
+  snoozeScheduledNotification: (id: string, minutes = 30) =>
+    call<ScheduledNotification[]>('snooze_scheduled_notification', { id, minutes }, () => []),
+  toggleScheduledNotification: (id: string, enabled: boolean) =>
+    call<ScheduledNotification[]>('toggle_scheduled_notification', { id, enabled }, () => []),
+  deleteScheduledNotification: (id: string) =>
+    call<ScheduledNotification[]>('delete_scheduled_notification', { id }, () => []),
+  testScheduledNotification: (id: string) =>
+    call<string>('test_scheduled_notification', { id }, () => 'Test notification sent.'),
+
+  getSettingsLockStatus: () =>
+    call<{ enabled: boolean; unlocked: boolean }>('get_settings_lock_status', undefined, () => ({
+      enabled: false,
+      unlocked: true,
+    })),
+  setSettingsLockPassword: (newPassword: string, currentPassword?: string) =>
+    call<{ enabled: boolean; unlocked: boolean }>('set_settings_lock_password', {
+      newPassword,
+      currentPassword: currentPassword || null,
+    }, () => ({ enabled: true, unlocked: true })),
+  unlockSettingsLock: (password: string) =>
+    call<{ enabled: boolean; unlocked: boolean }>('unlock_settings_lock', { password }, () => ({
+      enabled: true,
+      unlocked: true,
+    })),
+  lockSettingsNow: () =>
+    call<{ enabled: boolean; unlocked: boolean }>('lock_settings_now', undefined, () => ({
+      enabled: true,
+      unlocked: false,
+    })),
+  disableSettingsLock: (currentPassword: string) =>
+    call<{ enabled: boolean; unlocked: boolean }>('disable_settings_lock', { currentPassword }, () => ({
+      enabled: false,
+      unlocked: true,
+    })),
+
+  dismissRealtimeAlert: (id: string) =>
+    call<import('@/types').ThreatDetection[]>('dismiss_realtime_alert', { id }, () => []),
+
+  cleanDuplicateFiles: (filePaths: string[]) =>
+    call<{ filesRemoved: number; bytesRecovered: number; errors: string[] }>(
+      'clean_duplicate_files',
+      { filePaths },
+      () => ({ filesRemoved: filePaths.length, bytesRecovered: 0, errors: [] }),
+    ),
+  trashSingleFile: (filePath: string) =>
+    call<{ removed: boolean; bytesRecovered: number }>('trash_single_file', { filePath }, () => ({
+      removed: true,
+      bytesRecovered: 0,
+    })),
+  revealInExplorer: (filePath: string) =>
+    call<boolean>('reveal_in_explorer', { filePath }, () => true),
+
+  pingNetworkDevice: (ip: string) =>
+    call<{ ip: string; reachable: boolean; avgMs: number | null; summary: string }>(
+      'ping_network_device',
+      { ip },
+      () => ({ ip, reachable: true, avgMs: 4, summary: 'Online — responded in 4 ms (Demo)' }),
+    ),
+  scanDevicePorts: (ip: string) =>
+    call<{
+      ip: string;
+      scannedCount: number;
+      openPorts: { port: number; service: string; risky: boolean; open: boolean }[];
+      riskyCount: number;
+    }>('scan_device_ports', { ip }, () => ({
+      ip,
+      scannedCount: 12,
+      openPorts: [{ port: 80, service: 'HTTP Web UI', risky: false, open: true }],
+      riskyCount: 0,
+    })),
 };

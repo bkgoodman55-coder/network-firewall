@@ -5,7 +5,6 @@ import {
   Award,
   FileText,
   Gauge,
-  HelpCircle,
   KeyRound,
   LayoutDashboard,
   Network,
@@ -58,7 +57,6 @@ const NAV_GROUPS: {
       { id: 'reports', label: 'Security Reports', icon: FileText },
       { id: 'license', label: 'Protection Plan', icon: Award },
       { id: 'settings', label: 'Settings', icon: Settings },
-      { id: 'support', label: 'Help & Support', icon: HelpCircle },
     ],
   },
 ];

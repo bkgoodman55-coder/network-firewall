@@ -139,6 +139,9 @@ export interface DuplicateGroup {
 export interface CleanupScanSummary {
   categories: CleanupCategory[];
   totalRecoverableBytes: number;
+  recycleBinBytes?: number;
+  recycleBinCount?: number;
+  duplicateSavingsBytes?: number;
   largeFiles: CleanupFileEntry[];
   duplicateGroups: DuplicateGroup[];
   unusedApps: string[];
@@ -197,6 +200,32 @@ export interface PerformanceSnapshot {
   startupEnabledCount: number;
 }
 
+export interface PowerPlanInfo {
+  guid: string;
+  name: string;
+  active: boolean;
+}
+
+export interface OptimizationActionOptions {
+  flushDns: boolean;
+  cleanUserTemp: boolean;
+  cleanBrowserCache: boolean;
+  cleanThumbnailCache?: boolean;
+  emptyRecycleBin: boolean;
+  powerPlanGuid?: string | null;
+}
+
+export interface OptimizationActionResult {
+  executedAt: string;
+  actionsCompleted: string[];
+  filesRemoved: number;
+  bytesRecovered: number;
+  dnsFlushed: boolean;
+  activePowerPlan: string | null;
+  beforeSnapshot: PerformanceSnapshot;
+  afterSnapshot: PerformanceSnapshot;
+}
+
 export interface PerformanceOverview {
   cpuPercent: number;
   ramUsedBytes: number;
@@ -208,6 +237,9 @@ export interface PerformanceOverview {
   battery: BatteryInfo;
   uptimeSeconds: number;
   recommendations: string[];
+  performanceScore?: number;
+  powerPlans?: PowerPlanInfo[];
+  activePowerPlan?: string | null;
   lastBeforeSnapshot?: PerformanceSnapshot | null;
   lastAfterSnapshot?: PerformanceSnapshot | null;
 }
@@ -321,6 +353,7 @@ export interface FirewallOverview {
   activeConnections: NetworkConnection[];
   recommendations: string[];
   requiresElevationToModify: boolean;
+  blockedApps?: { processName: string; processPath: string; blockedAt: string }[];
 }
 
 export type DeviceCategory =
@@ -511,4 +544,24 @@ export interface BrowserExtensionAudit {
   riskLevel: 'low' | 'medium' | 'high';
   flaggedPermissions: string[];
   totalPermissions: number;
+}
+
+export interface ScheduledNotification {
+  id: string;
+  title: string;
+  message: string;
+  repeat: 'monthly' | 'weekly' | 'daily' | 'once';
+  dayOfMonth: number;
+  dayOfWeek: number;
+  onceDate?: string | null;
+  time: string;
+  repeatIntervalMins: number;
+  enabled: boolean;
+  endDate?: string | null;
+  activeCycleKey?: string | null;
+  completedCycleKey?: string | null;
+  snoozeUntil?: string | null;
+  lastNotifiedAt?: string | null;
+  lastTriggeredAt?: string | null;
+  createdAt: string;
 }

@@ -27,7 +27,6 @@ describe('Network Firewall Desktop UI', () => {
       'Security Reports',
       'Protection Plan',
       'Settings',
-      'Help & Support',
     ]) {
       expect(screen.getByRole('button', { name: new RegExp(`^${label}$`, 'i') })).toBeInTheDocument();
     }

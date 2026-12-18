@@ -8,6 +8,13 @@ export function formatBytes(bytes: number): string {
   return `${val >= 100 ? val.toFixed(0) : val.toFixed(1)} ${units[i]}`;
 }
 
+export function formatSpeed(bytesPerSec: number): string {
+  if (!bytesPerSec || bytesPerSec <= 0) return '0 KB/s';
+  if (bytesPerSec < 1024) return `${bytesPerSec} B/s`;
+  if (bytesPerSec < 1024 * 1024) return `${(bytesPerSec / 1024).toFixed(1)} KB/s`;
+  return `${(bytesPerSec / (1024 * 1024)).toFixed(2)} MB/s`;
+}
+
 export function formatDate(iso?: string | null): string {
   if (!iso) return 'Never';
   const d = new Date(iso);

@@ -2,73 +2,126 @@ import React from 'react';
 
 interface BrandLogoProps {
   size?: number;
+  status?: 'protected' | 'attention' | 'critical';
+  showText?: boolean;
+  subtitle?: string;
   className?: string;
 }
 
-export const BrandLogo: React.FC<BrandLogoProps> = ({ size = 44, className = '' }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 64 64"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    className={className}
-    aria-label="Network Firewall Logo"
-  >
-    <defs>
-      <linearGradient id="nf-bg" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#16213A" />
-        <stop offset="55%" stopColor="#0D1322" />
-        <stop offset="100%" stopColor="#070A12" />
-      </linearGradient>
-      <linearGradient id="nf-rim" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#60A5FA" stopOpacity="0.7" />
-        <stop offset="50%" stopColor="#3B82F6" stopOpacity="0.25" />
-        <stop offset="100%" stopColor="#10B981" stopOpacity="0.65" />
-      </linearGradient>
-      <linearGradient id="nf-shield-l" x1="14" y1="12" x2="32" y2="54" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#38BDF8" />
-        <stop offset="55%" stopColor="#2563EB" />
-        <stop offset="100%" stopColor="#1D4ED8" />
-      </linearGradient>
-      <linearGradient id="nf-shield-r" x1="32" y1="12" x2="50" y2="54" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#34D399" />
-        <stop offset="55%" stopColor="#0EA5E9" />
-        <stop offset="100%" stopColor="#1E40AF" />
-      </linearGradient>
-    </defs>
+/**
+ * Global Flagship Brand Mark (Concept A):
+ * Brushed Obsidian Squircle + Luminous Geometric NF Shield Crest.
+ * Engineered for razor-sharp legibility from 16px taskbar icons to 512px splash artwork.
+ */
+export const BrandLogo: React.FC<BrandLogoProps> = ({
+  size = 40,
+  status = 'protected',
+  showText = false,
+  subtitle = 'Enterprise Endpoint Security',
+  className = '',
+}) => {
+  const dotColor =
+    status === 'critical' ? '#EF4444' : status === 'attention' ? '#F59E0B' : '#10B981';
 
-    {/* Rounded Obsidian Badge */}
-    <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#nf-bg)" stroke="url(#nf-rim)" strokeWidth="2" />
+  return (
+    <div className={`inline-flex items-center gap-3 select-none ${className}`}>
+      <div className="relative shrink-0" style={{ width: size, height: size }}>
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 64 64"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          className="drop-shadow-[0_6px_16px_rgba(16,185,129,0.28)]"
+        >
+          <defs>
+            {/* Brushed Obsidian Squircle Base */}
+            <linearGradient id="nfObsidianBg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#1A2438" />
+              <stop offset="48%" stopColor="#0E1525" />
+              <stop offset="100%" stopColor="#070B14" />
+            </linearGradient>
+            {/* Metallic Rim */}
+            <linearGradient id="nfRim" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#64748B" stopOpacity="0.65" />
+              <stop offset="50%" stopColor="#1E293B" stopOpacity="0.4" />
+              <stop offset="100%" stopColor="#10B981" stopOpacity="0.55" />
+            </linearGradient>
+            {/* Luminous Emerald-to-Cyan Crest */}
+            <linearGradient id="nfCrestGrad" x1="14" y1="12" x2="50" y2="54" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#34D399" />
+              <stop offset="52%" stopColor="#06B6D4" />
+              <stop offset="100%" stopColor="#3B82F6" />
+            </linearGradient>
+            {/* Subtle Inner Ambient Aura */}
+            <radialGradient id="nfAura" cx="32" cy="28" r="24" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#10B981" stopOpacity="0.26" />
+              <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
+            </radialGradient>
+          </defs>
 
-    {/* Subtle Radar Orbit Ring */}
-    <circle cx="32" cy="32" r="22" stroke="#38BDF8" strokeOpacity="0.14" strokeWidth="1" strokeDasharray="3 3" />
+          {/* Squircle Container */}
+          <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#nfObsidianBg)" stroke="url(#nfRim)" strokeWidth="1.5" />
+          {/* Ambient Inner Glow */}
+          <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#nfAura)" />
 
-    {/* Faceted 3D Shield — Left Half */}
-    <path
-      d="M32 10 L14 17.5 V31.5 C14 43.2 21.8 51.6 32 55 V10 Z"
-      fill="url(#nf-shield-l)"
-    />
-    {/* Faceted 3D Shield — Right Half */}
-    <path
-      d="M32 10 L50 17.5 V31.5 C50 43.2 42.2 51.6 32 55 V10 Z"
-      fill="url(#nf-shield-r)"
-    />
-    {/* Inner Specular Shield Cutout */}
-    <path
-      d="M32 14.5 L18 20.4 V31.2 C18 40.4 24.1 47.2 32 50 C39.9 47.2 46 40.4 46 31.2 V20.4 L32 14.5 Z"
-      fill="#090D18"
-      fillOpacity="0.42"
-    />
+          {/* Precision Geometric Shield Silhouette */}
+          <path
+            d="M32 10L50 16.5V30.8C50 42.1 42.3 50.4 32 54.2C21.7 50.4 14 42.1 14 30.8V16.5L32 10Z"
+            fill="#0B1220"
+            fillOpacity="0.72"
+            stroke="url(#nfCrestGrad)"
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+          />
 
-    {/* Crisp Geometric Security Checkmark + Core Node */}
-    <path
-      d="M24 32.5 L29.5 38 L41 25.5"
-      stroke="#FFFFFF"
-      strokeWidth="3.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <circle cx="32" cy="14.5" r="2" fill="#34D399" />
-  </svg>
-);
+          {/* Interlocking Geometric NF Prism Monogram */}
+          {/* N-pillar + diagonal + F-bars fused cleanly */}
+          <path
+            d="M22.5 40.5V23.5L32 36.8V23.5H42"
+            stroke="url(#nfCrestGrad)"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M32 31.2H39.5"
+            stroke="#34D399"
+            strokeWidth="3.0"
+            strokeLinecap="round"
+          />
+          {/* Top Specular Facet Highlight */}
+          <path
+            d="M17 17.8L32 12.4L47 17.8"
+            stroke="#FFFFFF"
+            strokeOpacity="0.28"
+            strokeWidth="1.1"
+            strokeLinecap="round"
+          />
+        </svg>
+
+        {/* Live Protection Status Dot */}
+        <span
+          className="absolute -bottom-0.5 -right-0.5 rounded-full ring-2 ring-[#0D111C]"
+          style={{
+            width: Math.max(8, Math.round(size * 0.24)),
+            height: Math.max(8, Math.round(size * 0.24)),
+            backgroundColor: dotColor,
+            boxShadow: `0 0 8px ${dotColor}`,
+          }}
+        />
+      </div>
+
+      {showText && (
+        <div className="leading-tight min-w-0">
+          <div className="font-bold text-[15px] tracking-tight text-slate-900 dark:text-white truncate">
+            Network Firewall
+          </div>
+          <div className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400/90 truncate">
+            {subtitle}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

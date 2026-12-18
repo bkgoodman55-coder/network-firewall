@@ -669,6 +669,16 @@ async fn apply_secure_dns(provider: String) -> Result<String, String> {
 }
 
 #[tauri::command]
+async fn get_network_bandwidth() -> serde_json::Value {
+    serde_json::json!({
+        "downloadBytesPerSec": 0,
+        "uploadBytesPerSec": 0,
+        "sessionDownloadBytes": 0,
+        "sessionUploadBytes": 0
+    })
+}
+
+#[tauri::command]
 async fn check_for_updates() -> serde_json::Value {
     serde_json::json!({
         "currentVersion": "1.0.0",
@@ -857,6 +867,7 @@ pub fn run() {
             get_removable_drives,
             block_app_firewall,
             apply_secure_dns,
+            get_network_bandwidth,
             check_for_updates,
             vault_status,
             vault_setup,

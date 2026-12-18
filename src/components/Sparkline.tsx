@@ -4,16 +4,18 @@ interface SparklineProps {
   data: number[];
   color?: string;
   height?: number;
+  autoScale?: boolean;
 }
 
 export const Sparkline: React.FC<SparklineProps> = ({
   data,
   color = '#10B981',
   height = 42,
+  autoScale = false,
 }) => {
   const points = data.length >= 2 ? data : [data[0] ?? 0, data[0] ?? 0];
   const width = 220;
-  const max = 100;
+  const max = autoScale ? Math.max(1024, ...points) : 100;
   const stepX = width / Math.max(points.length - 1, 1);
 
   const coords = points.map((v, i) => {

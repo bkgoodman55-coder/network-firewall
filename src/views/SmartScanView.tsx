@@ -34,6 +34,7 @@ export const SmartScanView: React.FC<{ autoStart?: boolean; onAutoStartConsumed?
   const [progress, setProgress] = useState<SmartScanProgress | null>(null);
   const [result, setResult] = useState<SmartScanResult | null>(null);
   const [issues, setIssues] = useState<SmartScanIssue[]>([]);
+  const [cancelled, setCancelled] = useState(false);
   const [applying, setApplying] = useState(false);
   const [fixSummary, setFixSummary] = useState<string[] | null>(null);
 
@@ -59,6 +60,7 @@ export const SmartScanView: React.FC<{ autoStart?: boolean; onAutoStartConsumed?
   const startScan = async () => {
     setScanning(true);
     setPaused(false);
+    setCancelled(false);
     setFixSummary(null);
     setResult(null);
     setProgress({
@@ -107,6 +109,7 @@ export const SmartScanView: React.FC<{ autoStart?: boolean; onAutoStartConsumed?
   };
 
   const handleCancel = async () => {
+    setCancelled(true);
     await api.cancelActiveScan();
     setScanning(false);
   };
@@ -120,6 +123,8 @@ export const SmartScanView: React.FC<{ autoStart?: boolean; onAutoStartConsumed?
     try {
       const msgs = await api.applySmartScanFixes(issues);
       setFixSummary(msgs);
+      // Remove fixed items from the pending issues list so user clearly sees them resolved
+      setIssues((prev) => prev.filter((i) => !(i.fixable && i.selected)));
     } finally {
       setApplying(false);
     }
@@ -178,7 +183,7 @@ export const SmartScanView: React.FC<{ autoStart?: boolean; onAutoStartConsumed?
         {/* 16 Category Checklist */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-6 pt-5 border-t border-slate-200 dark:border-navy-700/80">
           {CATEGORIES_16.map((cat, idx) => {
-            const done = (progress?.categoryIndex ?? 0) > idx || !!result;
+            const done = !cancelled && ((progress?.categoryIndex ?? 0) > idx || !!result);
             const current = scanning && (progress?.categoryIndex ?? 0) === idx + 1;
             return (
               <div

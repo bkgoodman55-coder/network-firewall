@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Edit2, Plus, RefreshCw, Search, ShieldCheck, Trash2 } from 'lucide-react';
+import { Activity, Edit2, Plus, Radar, RefreshCw, Search, ShieldCheck, Trash2 } from 'lucide-react';
 import type { ManualDeviceInput, NetworkDevice, NetworkTopologySummary } from '@/types';
 import { api } from '@/lib/ipc';
 import {
@@ -19,6 +19,48 @@ export const NetworkDevicesView: React.FC = () => {
   const [selectedDevice, setSelectedDevice] = useState<NetworkDevice | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingDevice, setEditingDevice] = useState<NetworkDevice | null>(null);
+  const [diagBusyIp, setDiagBusyIp] = useState<string | null>(null);
+  const [diagBanner, setDiagBanner] = useState<{ title: string; detail: string; risky?: boolean } | null>(null);
+
+  const handlePingDevice = async (dev: NetworkDevice) => {
+    if (!dev.ipAddress) return;
+    setDiagBusyIp(dev.ipAddress);
+    try {
+      const res = await api.pingNetworkDevice(dev.ipAddress);
+      setDiagBanner({
+        title: `Live Ping — ${dev.name} (${dev.ipAddress})`,
+        detail: res.summary,
+        risky: !res.reachable,
+      });
+    } catch (err) {
+      setDiagBanner({ title: `Ping Error (${dev.ipAddress})`, detail: String(err), risky: true });
+    } finally {
+      setDiagBusyIp(null);
+    }
+  };
+
+  const handlePortAudit = async (dev: NetworkDevice) => {
+    if (!dev.ipAddress) return;
+    setDiagBusyIp(dev.ipAddress);
+    try {
+      const res = await api.scanDevicePorts(dev.ipAddress);
+      const summary =
+        res.openPorts.length > 0
+          ? `Open ports (${res.openPorts.length}/${res.scannedCount}): ${res.openPorts
+              .map((p) => `${p.port}/${p.service}${p.risky ? ' [RISKY]' : ''}`)
+              .join(', ')}`
+          : `All ${res.scannedCount} audited service ports are closed / stealth (Good).`;
+      setDiagBanner({
+        title: `Port Security Audit — ${dev.name} (${dev.ipAddress})`,
+        detail: summary,
+        risky: res.riskyCount > 0,
+      });
+    } catch (err) {
+      setDiagBanner({ title: `Port Audit Error (${dev.ipAddress})`, detail: String(err), risky: true });
+    } finally {
+      setDiagBusyIp(null);
+    }
+  };
 
   const load = async () => {
     setLoading(true);
@@ -114,6 +156,29 @@ export const NetworkDevicesView: React.FC = () => {
               <div className={`text-2xl font-bold mt-1 ${m.accent}`}>{m.value}</div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Live Ping / Port Audit Diagnostic Result */}
+      {diagBanner && (
+        <div
+          className={`rounded-2xl border p-4 flex items-center justify-between gap-3 text-xs ${
+            diagBanner.risky
+              ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+              : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+          }`}
+        >
+          <div>
+            <div className="font-bold text-sm">{diagBanner.title}</div>
+            <div className="font-mono mt-0.5">{diagBanner.detail}</div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDiagBanner(null)}
+            className="px-2.5 py-1 rounded-lg border border-current/30 text-[11px] font-semibold shrink-0"
+          >
+            Dismiss
+          </button>
         </div>
       )}
 
@@ -263,6 +328,28 @@ export const NetworkDevicesView: React.FC = () => {
                     </td>
                     <td className="py-3 pl-3 text-right">
                       <div className="inline-flex gap-1.5">
+                        {dev.ipAddress && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={diagBusyIp === dev.ipAddress}
+                              onClick={() => handlePingDevice(dev)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-500 hover:bg-slate-100 dark:hover:bg-navy-800 disabled:opacity-40"
+                              title="Ping device & check latency"
+                            >
+                              <Activity className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={diagBusyIp === dev.ipAddress}
+                              onClick={() => handlePortAudit(dev)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-sky-500 hover:bg-slate-100 dark:hover:bg-navy-800 disabled:opacity-40"
+                              title="Audit open ports & services"
+                            >
+                              <Radar className="h-4 w-4" />
+                            </button>
+                          </>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -270,7 +357,7 @@ export const NetworkDevicesView: React.FC = () => {
                             setModalOpen(true);
                           }}
                           className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-500 hover:bg-slate-100 dark:hover:bg-navy-800"
-                          title="Edit device"
+                          title="Edit / Rename device"
                         >
                           <Edit2 className="h-4 w-4" />
                         </button>
