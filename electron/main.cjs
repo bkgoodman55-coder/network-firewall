@@ -1,6 +1,7 @@
 const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, nativeTheme, Notification, screen } = require('electron');
 const { execFileSync } = require('child_process');
 const path = require('path');
+const fs = require('fs');
 const os = require('os');
 const { createBackend } = require('./backend.cjs');
 
@@ -216,10 +217,58 @@ function syncAutoStart(enabled) {
         } catch {}
       }
     } else if (process.platform === 'darwin') {
-      app.setLoginItemSettings({
-        openAtLogin: Boolean(enabled),
-        openAsHidden: true,
-      });
+      const agentsDir = path.join(os.homedir(), 'Library', 'LaunchAgents');
+      const plistPath = path.join(agentsDir, 'com.networkfirewall.desktop.plist');
+      const installedBin = '/Applications/Network Firewall.app/Contents/MacOS/Network Firewall';
+      const targetBin =
+        process.execPath.startsWith('/Volumes/') && fs.existsSync(installedBin)
+          ? installedBin
+          : process.execPath;
+      if (enabled) {
+        fs.mkdirSync(agentsDir, { recursive: true });
+        const escapedBin = targetBin
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+        const plist = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.networkfirewall.desktop</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>${escapedBin}</string>
+    <string>--minimized</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <false/>
+  <key>ProcessType</key>
+  <string>Interactive</string>
+</dict>
+</plist>
+`;
+        fs.writeFileSync(plistPath, plist, 'utf8');
+        try {
+          app.setLoginItemSettings({ openAtLogin: true, openAsHidden: true });
+        } catch {}
+      } else {
+        try {
+          if (typeof process.getuid === 'function') {
+            execFileSync('launchctl', ['bootout', `gui/${process.getuid()}/com.networkfirewall.desktop`], {
+              stdio: 'ignore',
+            });
+          }
+        } catch {}
+        try {
+          if (fs.existsSync(plistPath)) fs.unlinkSync(plistPath);
+        } catch {}
+        try {
+          app.setLoginItemSettings({ openAtLogin: false, openAsHidden: false });
+        } catch {}
+      }
     }
   } catch {}
 }
@@ -412,6 +461,9 @@ app.whenReady().then(() => {
           break;
         } catch {}
       }
+    } else if (process.platform === 'darwin') {
+      const plistPath = path.join(os.homedir(), 'Library', 'LaunchAgents', 'com.networkfirewall.desktop.plist');
+      if (fs.existsSync(plistPath)) regHasStartup = true;
     }
     if (st?.autoStart !== false || regHasStartup) {
       syncAutoStart(true);

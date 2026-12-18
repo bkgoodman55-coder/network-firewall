@@ -1811,7 +1811,7 @@ $hf = Get-HotFix -ErrorAction SilentlyContinue | Sort-Object InstalledOn -Descen
 
   function classifyStartupImpact(name, command) {
     const s = `${name || ''} ${command || ''}`.toLowerCase();
-    if (/(network firewall|securityhealth|defender|realtek|audio|bluetooth|tray|igfx)/i.test(s)) return 'low';
+    if (/(network firewall|networkfirewall|securityhealth|defender|realtek|audio|bluetooth|tray|igfx)/i.test(s)) return 'low';
     if (/(edge|chrome|brave|firefox|teams|discord|livechat|textapp|spotify|steam|onedrive|zoom|slack|adobe|dropbox|skype|whatsapp|telegram|electron)/i.test(s)) {
       return 'high';
     }
@@ -3110,7 +3110,7 @@ $items | ConvertTo-Json -Compress`, 5000);
       const parts = String(id || '').split('::');
       if (parts.length !== 2) throw new Error('Invalid startup item identifier.');
       const [loc, name] = parts;
-      if (!enabled && /network firewall/i.test(name)) {
+      if (!enabled && /network firewall|networkfirewall/i.test(name)) {
         throw new Error('Network Firewall startup protection is guarded. Manage Auto-Start in Settings.');
       }
       if (IS_MAC) {
@@ -3156,7 +3156,7 @@ $items | ConvertTo-Json -Compress`, 5000);
         const userAgents = path.join(os.homedir(), 'Library', 'LaunchAgents');
         const disabledDir = path.join(userAgents, '.NetworkFirewallDisabled');
         const targets = items.filter(
-          (it) => it.enabled && it.location === 'User LaunchAgent' && it.impact === 'high' && !/network firewall/i.test(it.name),
+          (it) => it.enabled && it.location === 'User LaunchAgent' && it.impact === 'high' && !/network firewall|networkfirewall/i.test(it.name),
         );
         const disabledNames = [];
         for (const it of targets) {
