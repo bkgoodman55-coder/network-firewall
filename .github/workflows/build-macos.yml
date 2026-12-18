@@ -12,7 +12,7 @@ permissions:
 jobs:
   build-macos:
     name: Build Network Firewall for macOS (arm64 & x64)
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

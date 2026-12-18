@@ -243,8 +243,13 @@ function syncAutoStart(enabled) {
   </array>
   <key>RunAtLoad</key>
   <true/>
+  <key>LimitLoadToSessionType</key>
+  <string>Aqua</string>
   <key>KeepAlive</key>
-  <false/>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
   <key>ProcessType</key>
   <string>Interactive</string>
 </dict>
@@ -358,7 +363,7 @@ function createWindow(forceShow = false) {
   });
 
   mainWindow.on('close', (e) => {
-    if (!isQuitting && tray) {
+    if (!isQuitting && (tray || isMac)) {
       e.preventDefault();
       mainWindow.hide();
     }
@@ -507,6 +512,10 @@ app.whenReady().then(() => {
   app.on('activate', () => {
     navigateRenderer('dashboard');
   });
+});
+
+app.on('window-all-closed', () => {
+  if (!isMac && !tray) app.quit();
 });
 
 app.on('before-quit', () => {

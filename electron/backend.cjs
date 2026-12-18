@@ -100,14 +100,17 @@ function runMacAdminScript(shellCmd, timeout = 30000) {
 
 function runCmdAsync(cmd, args, timeout = 5000) {
   return new Promise((resolve) => {
-    execFile(
-      cmd,
-      args,
-      { encoding: 'utf8', timeout, windowsHide: true, maxBuffer: 2 * 1024 * 1024 },
-      (err, stdout) => {
-        resolve(err ? '' : (stdout || '').trim());
-      },
-    );
+    const opts = { encoding: 'utf8', timeout, windowsHide: true, maxBuffer: 2 * 1024 * 1024 };
+    if (IS_MAC) {
+      // macOS GUI apps launched from Finder/Dock/LaunchAgent often inherit a minimal PATH without /usr/sbin or /sbin
+      opts.env = {
+        ...process.env,
+        PATH: `/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:${process.env.PATH || ''}`,
+      };
+    }
+    execFile(cmd, args, opts, (err, stdout) => {
+      resolve(err ? '' : (stdout || '').trim());
+    });
   });
 }
 
@@ -508,7 +511,15 @@ function createBackend(dataDir, emitEvent) {
 
   function getLocalIpAndSubnet() {
     const ifaces = os.networkInterfaces();
-    for (const name of Object.keys(ifaces)) {
+    const names = Object.keys(ifaces);
+    if (IS_MAC) {
+      // Prioritize real Wi-Fi/Ethernet interfaces (en0, en1, en*) over virtual utun/bridge/awdl/llw/ap interfaces
+      names.sort((a, b) => {
+        const score = (n) => (n === 'en0' ? 0 : /^en\d+$/.test(n) ? 1 : /^(utun|bridge|awdl|llw|ap|anpi|lo)/.test(n) ? 9 : 5);
+        return score(a) - score(b);
+      });
+    }
+    for (const name of names) {
       for (const iface of ifaces[name] || []) {
         if (iface.family === 'IPv4' && !iface.internal && !iface.address.startsWith('169.254.')) {
           return { ip: iface.address, netmask: iface.netmask, mac: iface.mac };
@@ -1532,32 +1543,49 @@ $hf = Get-HotFix -ErrorAction SilentlyContinue | Sort-Object InstalledOn -Descen
     const rawGw = fw.defaultGateway || `${subnetPrefix}.1`;
     const gateway = rawGw.startsWith(`${subnetPrefix}.`) ? rawGw : `${subnetPrefix}.1`;
 
-    // Step 1: Run SSDP/UPnP + mDNS/Bonjour multicast discovery + fast active 128-wide subnet sweep in parallel (~1.5s!)
-    const ssdpPromise = discoverSsdpHints(750);
-    const mdnsPromise = discoverMdnsHints(750);
+    // Step 1: Run SSDP/UPnP + mDNS/Bonjour multicast discovery + fast active subnet sweep in parallel
+    const preArpOut = IS_MAC ? await runCmdAsync('/usr/sbin/arp', ['-an'], 2000) : '';
+    const ssdpPromise = discoverSsdpHints(IS_MAC ? 1100 : 750);
+    const mdnsPromise = discoverMdnsHints(IS_MAC ? 1100 : 750);
     if (octets.length === 4 && localIp !== '127.0.0.1') {
       const prefix = `${octets[0]}.${octets[1]}.${octets[2]}`;
+      if (IS_MAC) {
+        // Wake router & broadcast-reachable hosts on macOS before reading arp -an
+        await Promise.all([
+          runCmdAsync('/sbin/ping', ['-c', '1', '-W', '300', gateway], 800),
+          runCmdAsync('/sbin/ping', ['-c', '1', '-t', '1', `${prefix}.255`], 800),
+        ]);
+      }
       const ips = [];
       for (let i = 1; i <= 254; i++) ips.push(`${prefix}.${i}`);
-      for (let i = 0; i < ips.length; i += 128) {
-        const chunk = ips.slice(i, i + 128);
+      const batchSize = IS_MAC ? 64 : 128;
+      for (let i = 0; i < ips.length; i += batchSize) {
+        const chunk = ips.slice(i, i + batchSize);
         await Promise.all(
           chunk.map((target) =>
-            Promise.race([probePort(target, 80, 80), probePort(target, 443, 80)]),
+            IS_MAC
+              ? Promise.race([
+                  runCmdAsync('/sbin/ping', ['-c', '1', '-W', '200', target], 450),
+                  probePort(target, 80, 140),
+                  probePort(target, 443, 140),
+                  probePort(target, 62078, 140),
+                ])
+              : Promise.race([probePort(target, 80, 80), probePort(target, 443, 80)]),
           ),
         );
       }
     }
     const [ssdpHints, mdnsHints] = await Promise.all([ssdpPromise, mdnsPromise]);
 
-    // Step 2: Read fresh ARP table + Windows Get-NetNeighbor (Reachable/Stale) for maximum LAN accuracy
+    // Step 2: Read fresh ARP table (macOS uses /usr/sbin/arp -an to skip blocking reverse-DNS lookups!)
     const [arpOut, neighborOut] = await Promise.all([
-      runCmdAsync('arp', ['-a'], 3500),
+      IS_MAC ? runCmdAsync('/usr/sbin/arp', ['-an'], 3500) : runCmdAsync('arp', ['-a'], 3500),
       runPowerShellAsync(
         "Get-NetNeighbor -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.State -in @('Reachable','Stale','Delay','Probe') -and $_.LinkLayerAddress } | Select-Object IPAddress, LinkLayerAddress | ConvertTo-Json -Compress",
         3500,
       ),
     ]);
+    const combinedArpOut = IS_MAC ? `${preArpOut}\n${arpOut}` : arpOut;
     const discovered = [];
     const seenIps = new Set();
     const pushNeighbor = (ip, rawMac) => {
@@ -1578,11 +1606,12 @@ $hf = Get-HotFix -ErrorAction SilentlyContinue | Sort-Object InstalledOn -Descen
       } catch {}
     }
 
-    for (const line of arpOut.split('\n')) {
+    for (const line of combinedArpOut.split('\n')) {
       if (IS_MAC) {
-        // macOS arp -a format: ? (192.168.1.5) at a:bb:c:dd:ee:ff on en0 ifscope [ethernet]
-        const mm = line.trim().match(/\((\d+\.\d+\.\d+\.\d+)\)\s+at\s+([0-9a-fA-F:]+)\s+on\s+\S+/);
+        // macOS arp -an format: ? (192.168.1.5) at a:bb:c:dd:ee:ff on en0 ifscope [ethernet]
+        const mm = line.trim().match(/\((\d+\.\d+\.\d+\.\d+)\)\s+at\s+([0-9a-fA-F:]+)\s+on\s+(\S+)/);
         if (!mm) continue;
+        if (/^(utun|bridge|awdl|llw|ap|lo)/.test(mm[3])) continue;
         const parts = mm[2].split(':').map((p) => p.padStart(2, '0'));
         if (parts.length !== 6) continue;
         pushNeighbor(mm[1], parts.join(':'));
@@ -1592,6 +1621,14 @@ $hf = Get-HotFix -ErrorAction SilentlyContinue | Sort-Object InstalledOn -Descen
       if (!m) continue;
       if (m[3].toLowerCase() === 'static' && (m[1].startsWith('224.') || m[1].startsWith('239.') || m[1].endsWith('.255'))) continue;
       pushNeighbor(m[1], m[2]);
+    }
+
+    // Also include any active device reported via mDNS/SSDP even if ARP didn't expose its MAC
+    for (const hintIp of [...mdnsHints.keys(), ...ssdpHints.keys()]) {
+      if (!hintIp || hintIp === localIp || seenIps.has(hintIp)) continue;
+      if (hintIp.startsWith('224.') || hintIp.startsWith('239.') || hintIp.endsWith('.255') || hintIp === '127.0.0.1') continue;
+      seenIps.add(hintIp);
+      discovered.push({ ip: hintIp, mac: '' });
     }
 
     // Step 3: Enrich discovered devices in parallel with IEEE Vendor Lookup + SSDP XML + Hostname + 11-Port Fingerprinting
